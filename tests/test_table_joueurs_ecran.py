@@ -8,6 +8,7 @@ import os
 import re
 import sys
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
 
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="arriere-salle-"))
@@ -29,6 +30,10 @@ STATIQUE = Path(joueurs.__file__).resolve().parent / "static"
 SECRETS = ("SECRET-", "NOTE-", "Gorvak", "Sombrefer", "LIEU-INCONNU", "CONTRAT-CACHE", "ARTICLE-CACHE", "Fanfrel", "Brumes", "RUMEUR-TUE",
            "DOCUMENT-RANGE", "aventurier:")
 MEDIA = re.compile(r"/table/media/[a-f0-9]{24}\.(?:jpg|png)|/media/[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+# La séance du monde des essais : toujours à venir, quel que soit le jour où la suite tourne.
+DANS_UNE_SEMAINE = (datetime.now() + timedelta(days=7)).date()
 
 
 def image(nom, taille=(120, 80), couleur=(200, 60, 40)):
@@ -83,7 +88,7 @@ def monde(atelier):
                           notes_mj="NOTE-BOUTIQUE", articles=[
                               {"id": "a1", "nom": "Corde", "prix": 2, "categorie": "Voyage", "description": "Solide.", "note_mj": "NOTE-ARTICLE", "stock": None, "cache": False},
                               {"id": "a2", "nom": "ARTICLE-CACHE", "prix": 99, "categorie": "Voyage", "description": "", "note_mj": "", "stock": None, "cache": True}])
-    m["seance"] = creer("seances", nom="SECRET-NOM-DE-SEANCE", titre_episode="Le gué aux loups", numero=3, date="2026-12-06",
+    m["seance"] = creer("seances", nom="SECRET-NOM-DE-SEANCE", titre_episode="Le gué aux loups", numero=3, date=DANS_UNE_SEMAINE.isoformat(),
                         precedemment="Nos héros ont quitté la Petite Fanfrelée à l'aube.", notes="NOTE-SEANCE", lieux=[m["lieu"]["id"], m["lieu_inconnu"]["id"]],
                         illustrations=[{"url": paysage}], illustration=paysage)
     invite = atelier.post("/api/joueurs", json={"nom": "Léa"}).json()
@@ -158,7 +163,9 @@ def images_servies(monde, ecran):
 def test_l_accueil_et_la_prochaine_seance(atelier, monde):
     r, ecran, texte = montrer(atelier, monde, vue="accueil", camera={"x": 1, "y": 2, "hv": 3})
     assert r["vue"]["genre"] == "accueil" and ecran["etat"]["vue"] == "accueil" and ecran["lectures"] == {}
-    assert ecran["etat"]["prochaine"].startswith("dimanche 6 décembre")
+    jour = DANS_UNE_SEMAINE
+    attendu = f"{tv_etat.JOURS[jour.weekday()]} {'1er' if jour.day == 1 else jour.day} {tv_etat.MOIS[jour.month - 1]}"
+    assert ecran["etat"]["prochaine"].startswith(attendu)
     rien_de_secret(monde, texte)
     # Une vue sans sa fiche revient à l'accueil, comme à la TV.
     _, ecran, _ = montrer(atelier, monde, vue="boutique")

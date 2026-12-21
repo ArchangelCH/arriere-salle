@@ -217,7 +217,10 @@ def test_le_pointeur_et_la_regle_du_mj_arrivent_au_coin(atelier, monde):
         # Une règle posée puis un éditeur qui se ferme sans l'effacer : elle s'en va avec lui.
         pointer(mj, plan=monde["plan"]["id"], regle=[0, 0, 2, 0], texte="3 m")
         attendre(lambda: lea.get("/api/pointeurs").json()["regle"])
-    attendre(lambda: lea.get("/api/pointeurs").json() == {"point": None, "regle": None})
+        # La déconnexion, puis l'attente, dans le `with` : à sa sortie, le TestClient annule aussitôt le serveur, dont le
+        # nettoyage (la règle effacée) n'aurait parfois pas le temps d'écrire. Uvicorn, lui, le laisse finir.
+        mj.close()
+        attendre(lambda: lea.get("/api/pointeurs").json() == {"point": None, "regle": None})
 
 
 def test_rien_n_est_ecrit_pour_le_coin_hors_de_la_vue_ou_table_fermee(atelier, monde):
